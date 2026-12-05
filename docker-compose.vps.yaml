@@ -1,0 +1,23 @@
+services:
+  waha:
+    container_name: connectapi-waha
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: connectapi-waha:latest
+    restart: always
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '50m'
+        max-file: '5'
+    ports:
+      - '127.0.0.1:3000:3000/tcp'
+    volumes:
+      - './.sessions:/app/.sessions'
+      - './.media:/app/.media'
+    env_file:
+      - .env
