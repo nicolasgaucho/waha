@@ -132,22 +132,11 @@ export default function App() {
     <div className="flex h-full flex-col border-r border-white/5 bg-[#111516] text-zinc-300">
       <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-            style={{ background: 'color-mix(in srgb, var(--hd-a400) 22%, transparent)', color: 'var(--hd-a400)' }}
-          >
-            <svg viewBox="-52 -52 104 104" className="h-4.5 w-4.5" fill="none" aria-hidden="true">
-              <path
-                d="M-34.96 -42.04L42.04 34.96L34.96 42.04L-42.04 -34.96Z"
-                fill="currentColor"
-                opacity="0.72"
-              />
-              <path
-                d="M-1.3 -45.5H9.4V-17.2A8.5 8.5 0 0 0 17.9 -8.7H46V2H11.7A13 13 0 0 1 -1.3 -11ZM1.3 45.5H-9.4V17.2A8.5 8.5 0 0 0 -17.9 8.7H-46V-2H-11.7A13 13 0 0 1 1.3 11Z"
-                fill="currentColor"
-              />
-            </svg>
-          </div>
+          <img
+            src="/dashboard/favicon.svg"
+            alt="CONNECT API"
+            className="h-8 w-8 shrink-0 rounded-lg"
+          />
           {!recolhido && (
             <div className="truncate">
               <div className="flex items-center gap-1.5">
