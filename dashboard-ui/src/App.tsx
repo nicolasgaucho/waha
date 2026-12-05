@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  MessagesSquare,
   Moon,
   Palette,
   Smartphone,
@@ -20,20 +21,22 @@ import {
 import { MotionConfig } from 'motion/react';
 import { limparChave, obterChave, type SessionInfo, type VersionInfo, waha } from './api';
 import { Login } from './paginas/Login';
+import { Conversas } from './paginas/Conversas';
 import { Integracao } from './paginas/Integracao';
 import { Playground } from './paginas/Playground';
 import { Sessoes } from './paginas/Sessoes';
 import { WebhooksChaves } from './paginas/WebhooksChaves';
 import { ACCENTS, aplicarAccent, obterAccentAtual, type PresetAccent } from './theme';
 
-type ModuloId = 'sessoes' | 'playground' | 'webhooks' | 'integracao';
+type ModuloId = 'sessoes' | 'conversas' | 'playground' | 'webhooks' | 'integracao';
 
 const MENU = [
   {
     grupo: 'Operação',
     itens: [
       { id: 'sessoes' as ModuloId, rotulo: 'Sessões WhatsApp', icone: Smartphone },
-      { id: 'playground' as ModuloId, rotulo: 'Testar Envio', icone: MessageSquare },
+      { id: 'conversas' as ModuloId, rotulo: 'Conversas', icone: MessagesSquare },
+      { id: 'playground' as ModuloId, rotulo: 'Envio Rápido', icone: MessageSquare },
     ],
   },
   {
@@ -49,6 +52,7 @@ export default function App() {
   const [autenticado, setAutenticado] = useState<boolean>(() => Boolean(obterChave()));
   const [ativo, setAtivo] = useState<ModuloId>('sessoes');
   const [sessaoPlayground, setSessaoPlayground] = useState<string | undefined>(undefined);
+  const [sessaoConversas, setSessaoConversas] = useState<string | undefined>(undefined);
   const [recolhido, setRecolhido] = useState(false);
   const [drawerAberto, setDrawerAberto] = useState(false);
 
@@ -349,7 +353,14 @@ export default function App() {
                   setSessaoPlayground(nome);
                   setAtivo('playground');
                 }}
+                aoAbrirConversas={(nome) => {
+                  setSessaoConversas(nome);
+                  setAtivo('conversas');
+                }}
               />
+            )}
+            {ativo === 'conversas' && (
+              <Conversas sessoes={sessoes} sessaoInicial={sessaoConversas} />
             )}
             {ativo === 'playground' && (
               <Playground sessoes={sessoes} sessaoInicial={sessaoPlayground} />

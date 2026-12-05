@@ -6,6 +6,7 @@ import {
   Hash,
   LogOut,
   MessageSquare,
+  MessagesSquare,
   Play,
   Plus,
   QrCode,
@@ -42,12 +43,14 @@ export function Sessoes({
   carregando,
   aoAtualizar,
   aoAbrirPlayground,
+  aoAbrirConversas,
 }: {
   sessoes: SessionInfo[];
   versao: VersionInfo | null;
   carregando: boolean;
   aoAtualizar: () => Promise<void>;
   aoAbrirPlayground: (sessionName: string) => void;
+  aoAbrirConversas: (sessionName: string) => void;
 }) {
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -364,12 +367,20 @@ export function Sessoes({
                     <>
                       <button
                         type="button"
-                        onClick={() => aoAbrirPlayground(s.name)}
+                        onClick={() => aoAbrirConversas(s.name)}
                         className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-[13.5px] font-semibold transition-[opacity] duration-150 hover:opacity-90"
                         style={{ backgroundColor: 'var(--hd-a700)', color: 'var(--hd-on)' }}
                       >
+                        <MessagesSquare size={15} />
+                        <span>Conversas</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => aoAbrirPlayground(s.name)}
+                        className="inline-flex h-9.5 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--muted)] px-3 text-[13.5px] font-medium text-[var(--foreground)] transition-[border-color] duration-150 hover:border-[var(--hd-hair-strong)]"
+                      >
                         <MessageSquare size={15} />
-                        <span>Enviar Mensagem</span>
+                        <span>Envio Rápido</span>
                       </button>
                       <button
                         type="button"

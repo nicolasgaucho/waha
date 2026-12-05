@@ -39,6 +39,27 @@ export interface ServerStatus {
   worker?: { id?: string | null };
 }
 
+
+export interface ChatMessageItem {
+  id: string;
+  timestamp: number;
+  from: string;
+  fromMe: boolean;
+  to?: string;
+  body?: string | null;
+  hasMedia?: boolean;
+  ack?: number | null;
+  ackName?: string | null;
+  _data?: { type?: string; notifyName?: string };
+}
+
+export interface ChatOverviewItem {
+  id: string;
+  name?: string | null;
+  picture?: string | null;
+  lastMessage?: ChatMessageItem | null;
+}
+
 export interface ApiKeyItem {
   id: string;
   key: string;
@@ -135,6 +156,17 @@ export const waha = {
     pedir<{ code: string }>(`/api/${encodeURIComponent(session)}/auth/request-code`, {
       method: 'POST',
       body: JSON.stringify({ phoneNumber }),
+    }),
+
+  getChatsOverview: (session: string, limit = 40) =>
+    pedir<ChatOverviewItem[]>(`/api/${encodeURIComponent(session)}/chats/overview?limit=${limit}`),
+  getChatMessages: (session: string, chatId: string, limit = 50) =>
+    pedir<ChatMessageItem[]>(
+      `/api/${encodeURIComponent(session)}/chats/${encodeURIComponent(chatId)}/messages?limit=${limit}&downloadMedia=false`
+    ),
+  readChatMessages: (session: string, chatId: string) =>
+    pedir<unknown>(`/api/${encodeURIComponent(session)}/chats/${encodeURIComponent(chatId)}/messages/read`, {
+      method: 'POST',
     }),
 
   checkNumberStatus: (session: string, phone: string) =>
