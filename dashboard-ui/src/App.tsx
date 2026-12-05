@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { limparChave, obterChave, type SessionInfo, type VersionInfo, waha } from './api';
-import { ChaveGate } from './paginas/ChaveGate';
+import { Login } from './paginas/Login';
 import { Integracao } from './paginas/Integracao';
 import { Playground } from './paginas/Playground';
 import { Sessoes } from './paginas/Sessoes';
@@ -110,7 +110,7 @@ export default function App() {
   if (!autenticado) {
     return (
       <MotionConfig reducedMotion="user">
-        <ChaveGate aoConectar={() => setAutenticado(true)} />
+        <Login aoConectar={() => setAutenticado(true)} />
       </MotionConfig>
     );
   }

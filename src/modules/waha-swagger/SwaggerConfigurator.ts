@@ -193,6 +193,6 @@ export class SwaggerConfigurator {
     const exclude = lodash.uniq(httpPaths.globalAuthExcludePrefixes());
 
     const authFunction = BasicAuthFunction(username, password, exclude);
-    this.app.use(authFunction);
+    this.app.use('/swagger', authFunction);
   }
 }
