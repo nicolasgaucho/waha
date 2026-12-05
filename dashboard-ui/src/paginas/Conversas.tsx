@@ -20,6 +20,32 @@ import {
   waha,
 } from '../api';
 
+const TIPO_ROTULO: Record<string, string> = {
+  image: 'Imagem',
+  video: 'Vídeo',
+  ptt: 'Áudio',
+  audio: 'Áudio',
+  document: 'Documento',
+  sticker: 'Figurinha',
+  location: 'Localização',
+  vcard: 'Contato',
+  call_log: 'Ligação',
+  notification_template: 'Notificação do WhatsApp',
+  e2e_notification: 'Aviso de criptografia',
+  gp2: 'Evento de grupo',
+  revoked: 'Mensagem apagada',
+};
+
+function descreverMensagem(m?: ChatMessageItem | null): string {
+  if (!m) return 'Sem mensagens recentes';
+  const body = m.body?.trim();
+  if (body) return body;
+  const tipo = m._data?.type || '';
+  if (TIPO_ROTULO[tipo]) return `[${TIPO_ROTULO[tipo]}]`;
+  if (m.hasMedia) return '[Mídia]';
+  return '[Mensagem]';
+}
+
 function formatarHora(ts?: number): string {
   if (!ts) return '';
   const d = new Date(ts * 1000);
@@ -41,7 +67,7 @@ function formatarRotuloChat(id: string): string {
 }
 
 function iniciais(nome?: string | null, id?: string): string {
-  const base = (nome || id || '?').trim();
+  const base = (nome || id || '?').replace(/^\+/, '').trim();
   const partes = base.split(/\s+/).filter(Boolean);
   if (partes.length >= 2) return (partes[0][0] + partes[1][0]).toUpperCase();
   return base.slice(0, 2).toUpperCase();
@@ -67,12 +93,13 @@ export function Conversas({
     } else if (!sessao && conectadas[0]) {
       setSessao(conectadas[0].name);
     }
-  }, [sessaoInicial, conectadas]);
+  }, [sessaoInicial, conectadas, sessao]);
 
   const [chats, setChats] = useState<ChatOverviewItem[]>([]);
   const [carregandoChats, setCarregandoChats] = useState(false);
   const [filtro, setFiltro] = useState('');
   const [erro, setErro] = useState('');
+  const [sucesso, setSucesso] = useState('');
 
   const [numeroAbrir, setNumeroAbrir] = useState('');
   const [abrindoNumero, setAbrindoNumero] = useState(false);
@@ -83,8 +110,16 @@ export function Conversas({
   const [textoEnvio, setTextoEnvio] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const fimMsgsRef = useRef<HTMLDivElement | null>(null);
+  const listaMsgsRef = useRef<HTMLDivElement | null>(null);
   const inputEnvioRef = useRef<HTMLInputElement | null>(null);
+
+  const rolarParaFinal = useCallback(() => {
+    const el = listaMsgsRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+  }, []);
 
   const carregarChats = useCallback(async (silencioso = false) => {
     if (!sessao) return;
@@ -92,7 +127,7 @@ export function Conversas({
     try {
       const lista = await waha.getChatsOverview(sessao, 50);
       setChats(Array.isArray(lista) ? lista : []);
-      setErro('');
+      if (!silencioso) setErro('');
     } catch (err) {
       if (!silencioso) {
         setErro((err as Error).message || 'Não foi possível carregar as conversas.');
@@ -113,7 +148,7 @@ export function Conversas({
         );
         setMensagens(ordenadas);
         if (!silencioso) {
-          setTimeout(() => fimMsgsRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
+          rolarParaFinal();
         }
       } catch (err) {
         if (!silencioso) {
@@ -123,7 +158,7 @@ export function Conversas({
         if (!silencioso) setCarregandoMsgs(false);
       }
     },
-    [sessao]
+    [sessao, rolarParaFinal]
   );
 
   useEffect(() => {
@@ -134,6 +169,8 @@ export function Conversas({
 
   useEffect(() => {
     if (!chatAtivo || !sessao) return;
+    setErro('');
+    setMensagens([]);
     carregarMensagens(chatAtivo.id, false);
     const timer = setInterval(() => {
       carregarMensagens(chatAtivo.id, true);
@@ -149,6 +186,7 @@ export function Conversas({
     if (!raw) return;
 
     setErro('');
+    setSucesso('');
     setAbrindoNumero(true);
     try {
       const digits = raw.replace(/\D/g, '');
@@ -165,13 +203,13 @@ export function Conversas({
             return;
           }
         } catch {
-          // Segue com formato @c.us caso checkNumberStatus não esteja disponível
+          // Segue com formato @c.us
         }
       }
 
       const existente =
         chats.find((c) => c.id === chatId) ||
-        (digits ? chats.find((c) => c.id.startsWith(digits)) : undefined);
+        (digits ? chats.find((c) => c.id.startsWith(digits) || (c.name || '').replace(/\D/g, '').endsWith(digits)) : undefined);
 
       const alvo: ChatOverviewItem = existente || {
         id: chatId,
@@ -185,7 +223,7 @@ export function Conversas({
       }
       setChatAtivo(alvo);
       setNumeroAbrir('');
-      setTimeout(() => inputEnvioRef.current?.focus(), 120);
+      setTimeout(() => inputEnvioRef.current?.focus(), 100);
     } finally {
       setAbrindoNumero(false);
     }
@@ -198,10 +236,27 @@ export function Conversas({
     setTextoEnvio('');
     setEnviando(true);
     setErro('');
+    const cid = chatAtivo.id;
+    const tempId = `local_${Date.now()}`;
+    setMensagens((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        timestamp: Math.floor(Date.now() / 1000),
+        from: sessao,
+        fromMe: true,
+        to: cid,
+        body: texto,
+        ack: 0,
+      },
+    ]);
+    rolarParaFinal();
     try {
-      await waha.sendText({ session: sessao, chatId: chatAtivo.id, text: texto });
-      await Promise.all([carregarMensagens(chatAtivo.id, true), carregarChats(true)]);
-      setTimeout(() => fimMsgsRef.current?.scrollIntoView({ behavior: 'smooth' }), 80);
+      await waha.sendText({ session: sessao, chatId: cid, text: texto });
+      setTimeout(() => {
+        carregarMensagens(cid, true);
+        carregarChats(true);
+      }, 900);
     } catch (err) {
       setTextoEnvio(texto);
       setErro((err as Error).message || 'Não foi possível enviar a mensagem.');
@@ -218,7 +273,7 @@ export function Conversas({
       (c) =>
         (c.name || '').toLowerCase().includes(q) ||
         c.id.toLowerCase().includes(q) ||
-        (c.lastMessage?.body || '').toLowerCase().includes(q)
+        descreverMensagem(c.lastMessage).toLowerCase().includes(q)
     );
   }, [chats, filtro]);
 
@@ -241,7 +296,6 @@ export function Conversas({
 
   return (
     <div className="space-y-4">
-      {/* Barra superior simples: escolher número conectado + abrir conversa por número */}
       <section className="hd-card flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <label htmlFor="conv-sessao" className="text-[13.5px] font-semibold text-[var(--foreground)]">
@@ -299,15 +353,23 @@ export function Conversas({
         </div>
       )}
 
-      {/* Caixa de conversas em 2 colunas (lista de chats + visualização/resposta) */}
-      <section className="hd-card grid h-[calc(100svh-16.5rem)] min-h-[480px] grid-cols-1 overflow-hidden lg:grid-cols-12">
-        {/* Lista de conversas */}
+      {sucesso && (
+        <div
+          className="rounded-xl px-4 py-2.5 text-[13.5px]"
+          style={{ backgroundColor: 'var(--hd-good-bg)', color: 'var(--hd-good)' }}
+        >
+          {sucesso}
+        </div>
+      )}
+
+      {/* Caixa de conversas com altura travada em ambas as colunas */}
+      <section className="hd-card grid h-[calc(100svh-16.5rem)] min-h-[500px] max-h-[760px] grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-12">
         <aside
-          className={`flex flex-col border-b border-[var(--border)] lg:col-span-4 lg:border-b-0 lg:border-r ${
+          className={`flex h-full min-h-0 flex-col overflow-hidden border-b border-[var(--border)] lg:col-span-4 lg:border-b-0 lg:border-r ${
             chatAtivo ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="flex items-center gap-2 border-b border-[var(--border)] p-3">
+          <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] p-3">
             <div className="relative flex-1">
               <Search
                 size={15}
@@ -331,7 +393,7 @@ export function Conversas({
             </button>
           </div>
 
-          <div className="hd-scroll flex-1 divide-y divide-[var(--border)] overflow-y-auto">
+          <div className="hd-scroll min-h-0 flex-1 divide-y divide-[var(--border)] overflow-y-auto">
             {carregandoChats && chats.length === 0 ? (
               <div className="p-6 text-center text-[14px] text-[var(--muted-foreground)]">
                 Carregando conversas...
@@ -344,10 +406,8 @@ export function Conversas({
               chatsFiltrados.map((c) => {
                 const selecionado = chatAtivo?.id === c.id;
                 const titulo = c.name?.trim() || formatarRotuloChat(c.id);
-                const ultima = c.lastMessage?.body
-                  ? `${c.lastMessage.fromMe ? 'Você: ' : ''}${c.lastMessage.body}`
-                  : c.lastMessage?.hasMedia
-                  ? `${c.lastMessage.fromMe ? 'Você: ' : ''}[Mídia]`
+                const ultima = c.lastMessage
+                  ? `${c.lastMessage.fromMe ? 'Você: ' : ''}${descreverMensagem(c.lastMessage)}`
                   : 'Sem mensagens recentes';
 
                 return (
@@ -397,9 +457,8 @@ export function Conversas({
           </div>
         </aside>
 
-        {/* Thread de mensagens */}
         <div
-          className={`flex flex-col lg:col-span-8 ${
+          className={`flex h-full min-h-0 flex-col overflow-hidden lg:col-span-8 ${
             chatAtivo ? 'flex' : 'hidden lg:flex'
           }`}
         >
@@ -418,8 +477,7 @@ export function Conversas({
             </div>
           ) : (
             <>
-              {/* Cabeçalho do chat */}
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <button
                     type="button"
@@ -458,6 +516,8 @@ export function Conversas({
                     type="button"
                     onClick={async () => {
                       await waha.readChatMessages(sessao, chatAtivo.id).catch(() => {});
+                      setSucesso('Conversa marcada como lida.');
+                      setTimeout(() => setSucesso(''), 2000);
                     }}
                     className="hidden h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--muted)] px-3 text-[13px] font-medium text-[var(--foreground)] hover:border-[var(--hd-hair-strong)] sm:inline-flex"
                   >
@@ -475,67 +535,62 @@ export function Conversas({
                 </div>
               </div>
 
-              {/* Lista de mensagens */}
-              <div className="hd-scroll flex-1 space-y-2.5 overflow-y-auto bg-[var(--background)]/45 p-4">
+              <div
+                ref={listaMsgsRef}
+                className="hd-scroll min-h-0 flex-1 space-y-2.5 overflow-y-auto bg-[var(--background)]/45 p-4"
+              >
                 {carregandoMsgs && mensagens.length === 0 ? (
                   <div className="py-12 text-center text-[14px] text-[var(--muted-foreground)]">
                     Carregando mensagens...
                   </div>
                 ) : mensagens.length === 0 ? (
                   <div className="py-12 text-center text-[14px] text-[var(--muted-foreground)]">
-                    Nenhuma mensagem carregada ainda. Envie a primeira mensagem abaixo.
+                    Nenhuma mensagem encontrada neste chat. Envie uma mensagem abaixo para iniciar.
                   </div>
                 ) : (
-                  mensagens.map((m) => {
-                    const conteudo =
-                      m.body?.trim() ||
-                      (m.hasMedia ? `[Mídia${m._data?.type ? ` · ${m._data.type}` : ''}]` : '[Mensagem]');
-                    return (
+                  mensagens.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`flex ${m.fromMe ? 'justify-end' : 'justify-start'}`}
+                    >
                       <div
-                        key={m.id}
-                        className={`flex ${m.fromMe ? 'justify-end' : 'justify-start'}`}
+                        className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed shadow-xs ${
+                          m.fromMe
+                            ? 'rounded-br-sm'
+                            : 'rounded-bl-sm border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]'
+                        }`}
+                        style={
+                          m.fromMe
+                            ? { backgroundColor: 'var(--hd-a700)', color: 'var(--hd-on)' }
+                            : undefined
+                        }
                       >
+                        <p className="whitespace-pre-wrap break-words">{descreverMensagem(m)}</p>
                         <div
-                          className={`max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-relaxed shadow-xs ${
-                            m.fromMe
-                              ? 'rounded-br-sm'
-                              : 'rounded-bl-sm border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]'
+                          className={`mt-1 flex items-center justify-end gap-1 text-[11.5px] ${
+                            m.fromMe ? 'opacity-80' : 'text-[var(--hd-faint)]'
                           }`}
-                          style={
-                            m.fromMe
-                              ? { backgroundColor: 'var(--hd-a700)', color: 'var(--hd-on)' }
-                              : undefined
-                          }
                         >
-                          <p className="whitespace-pre-wrap break-words">{conteudo}</p>
-                          <div
-                            className={`mt-1 flex items-center justify-end gap-1 text-[11.5px] ${
-                              m.fromMe ? 'opacity-80' : 'text-[var(--hd-faint)]'
-                            }`}
-                          >
-                            <span>{formatarHora(m.timestamp)}</span>
-                            {m.fromMe && (
-                              (m.ack || 0) >= 3 ? (
-                                <CheckCheck size={13} />
-                              ) : (m.ack || 0) >= 2 ? (
-                                <CheckCheck size={13} className="opacity-70" />
-                              ) : (
-                                <Check size={13} className="opacity-70" />
-                              )
-                            )}
-                          </div>
+                          <span>{formatarHora(m.timestamp)}</span>
+                          {m.fromMe && (
+                            (m.ack || 0) >= 3 ? (
+                              <CheckCheck size={13} />
+                            ) : (m.ack || 0) >= 2 ? (
+                              <CheckCheck size={13} className="opacity-70" />
+                            ) : (
+                              <Check size={13} className="opacity-70" />
+                            )
+                          )}
                         </div>
                       </div>
-                    );
-                  })
+                    </div>
+                  ))
                 )}
-                <div ref={fimMsgsRef} />
               </div>
 
-              {/* Barra de envio */}
               <form
                 onSubmit={enviarMensagem}
-                className="flex items-center gap-2 border-t border-[var(--border)] bg-[var(--card)] p-3"
+                className="flex shrink-0 items-center gap-2 border-t border-[var(--border)] bg-[var(--card)] p-3"
               >
                 <input
                   ref={inputEnvioRef}

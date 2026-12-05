@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Check, CheckCircle2, Copy, Image as ImageIcon, MessageSquare, Search, Send } from 'lucide-react';
 import { formatarChatId, obterChave, type SessionInfo, waha } from '../api';
 
@@ -15,6 +15,14 @@ export function Playground({
   const opcoes = ativas.length > 0 ? ativas : sessoes;
 
   const [sessao, setSessao] = useState(sessaoInicial || opcoes[0]?.name || 'default');
+
+  useEffect(() => {
+    if (sessaoInicial) {
+      setSessao(sessaoInicial);
+    } else if (!sessao && opcoes[0]) {
+      setSessao(opcoes[0].name);
+    }
+  }, [sessaoInicial, opcoes]);
   const [modo, setModo] = useState<ModoEnvio>('texto');
   const [telefone, setTelefone] = useState('');
   const [texto, setTexto] = useState('Olá! Mensagem enviada pelo CONNECT API.');
@@ -40,13 +48,25 @@ export function Playground({
     setResultado(null);
     setEnviando(true);
     try {
+      let targetId = chatId;
+      if (modo !== 'verificar' && !telefone.includes('@')) {
+        const digits = telefone.replace(/\D/g, '');
+        if (digits) {
+          try {
+            const check = await waha.checkNumberStatus(sessao, digits);
+            if (check?.chatId) targetId = check.chatId;
+          } catch {
+            // Segue com @c.us
+          }
+        }
+      }
       if (modo === 'texto') {
-        const res = await waha.sendText({ session: sessao, chatId, text: texto });
+        const res = await waha.sendText({ session: sessao, chatId: targetId, text: texto });
         setResultado(res);
       } else if (modo === 'imagem') {
         const res = await waha.sendImage({
           session: sessao,
-          chatId,
+          chatId: targetId,
           file: { url: imagemUrl.trim() },
           caption: texto,
         });
