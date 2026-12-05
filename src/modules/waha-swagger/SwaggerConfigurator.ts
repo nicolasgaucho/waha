@@ -17,7 +17,7 @@ export class SwaggerConfigurator {
   }
 
   get title() {
-    return this.config.title || 'WAHA - WhatsApp HTTP API';
+    return this.config.title || 'CONNECT API — WhatsApp HTTP API';
   }
 
   get description() {
@@ -143,8 +143,9 @@ export class SwaggerConfigurator {
       swaggerDocumentOptions,
     );
     document = this.configureWebhooks(document, webhooks);
-    SwaggerModule.setup('', app, document, {
+    SwaggerModule.setup('swagger', app, document, {
       customSiteTitle: this.title,
+      customfavIcon: '/dashboard/favicon.svg',
     });
   }
 

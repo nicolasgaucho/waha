@@ -103,6 +103,15 @@ async function bootstrap() {
   AppModule.appReady(app, logger);
   app.enableShutdownHooks();
   const config = app.get(WhatsappConfigService);
+  const expressApp = app.getHttpAdapter().getInstance();
+  expressApp.get('/', (_req: any, res: any) => res.redirect(302, '/dashboard/'));
+  expressApp.get('/favicon.svg', (_req: any, res: any) =>
+    res.redirect(302, '/dashboard/favicon.svg'),
+  );
+  expressApp.get('/favicon.ico', (_req: any, res: any) =>
+    res.redirect(302, '/dashboard/favicon.svg'),
+  );
+
   await app.listen(config.port);
   logger.info(`WhatsApp HTTP API is running on: ${await app.getUrl()}`);
   logger.info(VERSION, 'Environment');
